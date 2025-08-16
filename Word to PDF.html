@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Free Word to PDF Converter</title>
+
+<!-- Libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.5.1/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; background: #f5f5f5; }
+h2 { text-align: center; color: #2193b0; }
+input, button { margin-top: 15px; width: 100%; padding: 12px; font-size: 16px; border-radius: 6px; border: 1px solid #ccc; }
+button { background-color: #2193b0; color: #fff; cursor: pointer; border: none; transition: 0.3s; }
+button:hover { background-color: #6dd5ed; }
+#status { margin-top: 15px; text-align: center; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>Free Word to PDF Converter</h2>
+<input type="file" id="fileInput" accept=".doc,.docx">
+<button id="convertBtn" disabled>Convert to PDF</button>
+<div id="status"></div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const convertBtn = document.getElementById('convertBtn');
+const statusDiv = document.getElementById('status');
+let selectedFile = null;
+
+// Enable convert button when a file is selected
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        selectedFile = e.target.files[0];
+        convertBtn.disabled = false;
+        statusDiv.textContent = `Selected file: ${selectedFile.name}`;
+    } else {
+        convertBtn.disabled = true;
+        statusDiv.textContent = '';
+    }
+});
+
+// Convert Word to PDF
+convertBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    statusDiv.textContent = 'Converting...';
+
+    try {
+        const arrayBuffer = await selectedFile.arrayBuffer();
+
+        // Extract text with basic formatting using Mammoth.js
+        const result = await mammoth.convertToHtml({ arrayBuffer });
+        let html = result.value; // HTML content from Word
+
+        // Strip extra tags and preserve line breaks
+        html = html.replace(/<br\s*\/?>/gi, '\n')
+                   .replace(/<\/p>/gi, '\n')
+                   .replace(/<[^>]+>/g, ''); // remove remaining tags
+
+        const text = html.trim();
+
+        // Generate PDF using jsPDF
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const margin = 10;
+        const maxLineWidth = pageWidth - margin * 2;
+
+        const lines = doc.splitTextToSize(text, maxLineWidth);
+        doc.text(lines, margin, 20);
+
+        const pdfFileName = selectedFile.name.replace(/\.[^/.]+$/, ".pdf");
+        doc.save(pdfFileName);
+
+        statusDiv.textContent = 'Conversion completed successfully!';
+    } catch (err) {
+        console.error(err);
+        statusDiv.textContent = 'Error during conversion. Make sure the Word file is valid.';
+    }
+});
+</script>
+
+</body>
+</html>
